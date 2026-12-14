@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anna Prata — Controle de Produção</title>
+<meta name="robots" content="noindex"><meta name="claude:search" content="Sistema de controle de produção de joias com senha. Lança pedidos por modelo, banho e vendedora, acompanha cada peça pelas estações Injetando, Acabamento, Banho, Logística e Concluído, pelo celular ou computador. Mostra peças em produção, peças concluídas e faturamento do mês e do ano. Parecido com um quadro kanban de chão de fábrica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141210);--ink:light-dark(#1c1a17,#f2ede4);--mut:light-dark(#6d665c,#a79e90);--line:light-dark(#e7e1d6,#2f2a24);--card:light-dark(#faf7f1,#1d1a16);--gold:#b8893b;--gold2:light-dark(#8a6420,#d9b36a);--deep:light-dark(#1c1a17,#0c0b09);--ok:light-dark(#2f7a4f,#6cc492);--bad:light-dark(#b3412f,#ec8a77)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.scroll{overflow-x:auto}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#gate{position:fixed;inset:0;z-index:50;background:var(--deep);color:#f2ede4;display:grid;place-items:center;padding:24px}
+#gate form{width:min(380px,100%);display:grid;gap:14px;text-align:center}
+#gate h1{font-size:46px;color:#e6c98a}
+#gate p{margin:0;color:#b9ae9c}
+#gate input{height:52px;border-radius:12px;border:1px solid #4a4237;background:#1d1a16;padding:0 16px;font-size:18px;text-align:center}
+#gate button{height:52px;border:0;border-radius:12px;background:var(--gold);color:#1c1a17;font-weight:600;font-size:17px}
+#gerr{color:#ec8a77;min-height:1.4em}
+</style>
+<div id="gate"><form id="gform" autocomplete="off">
+<h1>Anna Prata</h1><p>Controle de produção</p>
+<input id="gpass" type="password" placeholder="Senha" aria-label="Senha" autofocus>
+<button type="submit">Entrar</button><div id="gerr"></div>
+</form></div>
+
+<style>
+header{background:var(--deep);color:#f2ede4;position:sticky;top:0;z-index:10}
+.hin{max-width:1240px;margin:auto;padding:12px 16px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hin h1{font-size:30px;color:#e6c98a;flex:1}
+#sync{font-size:13px;color:#b9ae9c}
+nav{max-width:1240px;margin:auto;padding:0 8px;display:flex;gap:2px;overflow-x:auto}
+nav a{flex:none;color:#c9bfae;text-decoration:none;padding:12px 14px;border-bottom:3px solid transparent;font-weight:500}
+nav a.on{color:#fff;border-color:var(--gold)}
+main{max-width:1240px;margin:auto;padding:20px 16px 80px}
+#banner{background:light-dark(#fbefe0,#3a2a17);color:var(--ink);padding:10px 14px;border-radius:10px;margin-bottom:16px;font-size:15px}
+.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#1c1a17;font-weight:600}
+.btn.dan{color:var(--bad)}
+input.f,select.f,textarea.f{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+textarea.f{height:70px;padding:10px 12px}
+label.l{display:block;font-size:13px;color:var(--mut);margin:0 0 4px}
+.thumb{background:light-dark(#f1ece3,#26221c);object-fit:cover;display:block}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--deep);color:#fff;padding:12px 18px;border-radius:12px;z-index:60;box-shadow:0 6px 24px #0005}
+</style>
+<header id="app-h" class="hide"><div class="hin"><h1>Controle de Produção</h1><span id="sync">Conectando…</span></div>
+<nav id="nav"><a href="#painel" data-v="painel">Painel</a><a href="#novo" data-v="novo">Novo pedido</a><a href="#producao" data-v="producao">Produção</a><a href="#concluidos" data-v="concluidos">Concluídos</a></nav></header>
+<main id="app" class="hide">
+<div id="banner" class="hide"></div>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.kpi.big{background:var(--deep);color:#f2ede4;border-color:var(--deep)}
+.kpi .k{font-size:14px;color:var(--mut)}.kpi.big .k{color:#b9ae9c}
+.kpi .n{font:600 40px/1.1 "Cormorant Garamond",serif;margin-top:4px}
+.kpi.big .n{color:#e6c98a;font-size:52px}
+.kpi .s{font-size:14px;color:var(--mut)}.kpi.big .s{color:#b9ae9c}
+.sec{margin:26px 0 10px;font-size:28px}
+.stbars{display:grid;gap:8px}
+.stb{display:grid;grid-template-columns:120px minmax(0,1fr) 110px;align-items:center;gap:10px;font-size:15px}
+.stb .t{height:30px;background:light-dark(#f1ece3,#26221c);border-radius:8px;overflow:hidden}
+.stb .t i{display:block;height:100%;background:var(--gold);border-radius:8px}
+.stb .v{text-align:right;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:24px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--mut);font-size:13px}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.mbars .stb{grid-template-columns:44px minmax(0,1fr) 130px}
+@media(max-width:600px){.stb{grid-template-columns:96px minmax(0,1fr) 86px;font-size:14px}}
+</style>
+<section id="v-painel">
+<div class="kpis" id="kpis"></div>
+<div class="two">
+<div><h2 class="sec">Onde estão as peças</h2><div class="stbars" id="stbars"></div></div>
+<div><h2 class="sec">Faturamento por mês · <span id="anoLbl"></span></h2><div class="stbars mbars" id="mbars"></div></div>
+</div>
+<div class="two">
+<div><h2 class="sec">Por vendedora · este mês</h2><div class="scroll"><table id="tvend"></table></div></div>
+<div><h2 class="sec">Atacado e varejo · este mês</h2><div class="scroll"><table id="tcanal"></table></div></div>
+</div>
+</section>
+
+<style>
+.novo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.novo{grid-template-columns:minmax(0,1fr)}}
+.vgrp{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.vgrp b{width:100%;font-size:13px;color:var(--mut);font-weight:500}
+.chip{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--bg);font-weight:500}
+.chip.on{background:var(--deep);color:#f2ede4;border-color:var(--deep)}
+.chip.atac.on{background:var(--gold);color:#1c1a17;border-color:var(--gold)}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px;max-height:70vh;overflow:auto;padding:2px}
+.ri{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0;text-align:left;overflow:hidden}
+.ri.on{outline:2px solid var(--gold)}
+.ri img,.ri .ph{width:100%;aspect-ratio:1}
+.ri .tx{padding:8px 10px;font-size:14px;line-height:1.3}
+.ri .tx s{display:block;text-decoration:none;color:var(--mut);font-size:12px}
+.ph{display:grid;place-items:center;color:var(--mut);font-size:12px;background:light-dark(#f1ece3,#26221c)}
+.det{position:sticky;top:120px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.det .im{width:100%;aspect-ratio:4/3}
+.det .bd{padding:16px;display:grid;gap:12px}
+.det h3{font-size:32px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;font-size:15px}
+.facts div span{display:block;font-size:12px;color:var(--mut)}
+.facts .val{font:600 26px/1.1 "Cormorant Garamond",serif;color:var(--gold2)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 140px}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{width:44px;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px}
+.qty input{text-align:center}
+#recent{margin-top:16px;font-size:14px}
+#recent div{padding:6px 0;border-bottom:1px solid var(--line)}
+.empty{padding:28px 16px;text-align:center;color:var(--mut)}
+</style>
+<section id="v-novo" class="hide">
+<div class="novo">
+<div>
+<h2 class="sec" style="margin-top:0">Qual modelo?</h2>
+<input class="f" id="q" type="search" placeholder="Buscar por nome, código, SKU ou coleção" aria-label="Buscar modelo">
+<div class="res" id="res"></div>
+</div>
+<div class="det" id="det"><div class="empty">Escolha um modelo para ver código, SKU, valor e foto.</div></div>
+</div>
+</section>
+
+<style>
+.fbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.fbar>*{flex:1 1 200px}
+.sttabs{display:none;gap:6px;overflow-x:auto;margin-bottom:12px}
+.sttabs button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--bg);font-weight:500}
+.sttabs button.on{background:var(--deep);color:#f2ede4;border-color:var(--deep)}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.col{background:light-dark(#f6f2ea,#1a1714);border-radius:14px;padding:10px;min-height:200px}
+.col h3{font:600 15px Jost,sans-serif;display:flex;justify-content:space-between;padding:4px 4px 10px}
+.col h3 em{font-style:normal;color:var(--gold2)}
+@media(max-width:900px){.sttabs{display:flex}.board{grid-template-columns:minmax(0,1fr)}.col{display:none}.col.on{display:block}.col h3{display:none}}
+.oc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px}
+.oc img,.oc .ph{width:64px;height:64px;border-radius:8px}
+.oc .nm{font-weight:600;line-height:1.25}
+.oc .mt{font-size:13px;color:var(--mut);line-height:1.4}
+.oc .q{font-weight:600;color:var(--gold2)}
+.oc .ac{grid-column:1/-1;display:flex;gap:8px}
+.oc .ac button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.oc .ac .bk{width:48px;flex:none}
+.oc .ac .fw{flex:1;background:var(--gold);border-color:var(--gold);color:#1c1a17;font-weight:600}
+.oc .ac .ed{width:48px;flex:none}
+</style>
+<section id="v-producao" class="hide">
+<div class="fbar"><input class="f" id="pq" type="search" placeholder="Buscar modelo, código ou cliente" aria-label="Buscar"><select class="f" id="pv" aria-label="Vendedora"></select></div>
+<div class="sttabs" id="sttabs"></div>
+<div class="board" id="board"></div>
+</section>
+
+<style>
+.ctot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;margin:14px 0 18px}
+</style>
+<section id="v-concluidos" class="hide">
+<div class="fbar"><select class="f" id="cy" aria-label="Ano"></select><select class="f" id="cm" aria-label="Mês"></select><select class="f" id="cv" aria-label="Vendedora"></select></div>
+<div class="ctot" id="ctot"></div>
+<div class="scroll"><table class="stack" id="ctab"></table></div>
+</section>
+</main>
+
+<style>
+#modal{position:fixed;inset:0;background:#0008;z-index:40;display:grid;place-items:center;padding:16px}
+#modal .box{background:var(--bg);border-radius:16px;width:min(520px,100%);max-height:90vh;overflow:auto;padding:18px;display:grid;gap:12px}
+#modal h3{font-size:28px}
+.hist{font-size:14px;color:var(--mut)}
+.hist div{padding:4px 0;border-bottom:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<div id="modal" class="hide"><div class="box" id="mbox"></div></div>
+<div id="toast" class="toast hide"></div>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0].cells[i]?.textContent)||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+{
+const ST=['Injetando','Acabamento','Banho','Logística','Concluído'];
+const VEND=[['Anne Karoline','atacado'],['Karleane','atacado'],['Marianna','atacado'],['Andresa','atacado'],['Erica','atacado'],['Juliana','varejo'],['Maria','varejo'],['Ana Cristina','varejo']];
+const canalDe=n=>(VEND.find(v=>v[0]===n)||[])[1]||'atacado';
+const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const MESESL=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=n=>(Number(n)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const int=n=>(Number(n)||0).toLocaleString('pt-BR');
+const pad=n=>String(n).padStart(2,'0');
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const br=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+const agora=()=>{const d=new Date();return hoje()+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const foto=f=>f?'fotos/'+encodeURIComponent(f)+'.jpg':'';
+const img=(f,cls)=>f?`<img class="thumb ${cls||''}" loading="lazy" src="${esc(foto(f))}" alt="">`:`<div class="ph ${cls||''}">sem foto</div>`;
+let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.add('hide'),2600)}
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+
+/* ---------- senha e dados ---------- */
+const API='https://script.google.com/macros/s/AKfycbzpz7rSwBM_5SoULisvWSwZYR9PjiybVNaFsFLe_SugHWyVzNYUhCl18IMsHiPT39LA/exec';
+const SALT='6RuXXwxZ5Uuf5td6PDFztQ==';
+let PASS='';
+async function chave(p){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:Uint8Array.from(atob(SALT),c=>c.charCodeAt(0)),iterations:250000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt'])}
+let CATRAW=null;
+async function abrirCat(p){if(!CATRAW){const r=await fetch('catalogo.enc?v=1797268141');CATRAW=Uint8Array.from(atob((await r.text()).trim()),c=>c.charCodeAt(0))}
+ const k=await chave(p);const d=await crypto.subtle.decrypt({name:'AES-GCM',iv:CATRAW.slice(0,12)},k,CATRAW.slice(12));return JSON.parse(new TextDecoder().decode(d))}
+async function entrar(p,silencioso){try{CAT=await abrirCat(p);PASS=p;ls('ap_prod_p',p);abrir();return true}catch(e){if(!silencioso){$('gerr').textContent='Senha incorreta';$('gpass').select()}return false}}
+$('gform').addEventListener('submit',e=>{e.preventDefault();$('gerr').textContent='Abrindo…';entrar($('gpass').value)});
+function abrir(){const g=$('gate');if(g)g.remove();$('app').classList.remove('hide');$('app-h').classList.remove('hide');start()}
+
+/* ---------- estado ---------- */
+let CAT=[],BY={},ATIVOS=new Map(),CONC=new Map(),podeEscrever=true,started=false;
+const ANO=new Date().getFullYear();
+let sel={vend:ls('ap_vend')||'',mod:null,cod:null,qtd:1,data:hoje(),cli:'',val:null};
+let pst=0,recentes=[];
+async function api(a,x){const r=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({p:PASS,a},x||{}))});const j=await r.json();if(!j.ok)throw new Error(j.err||'erro');return j}
+const db={collection:()=>({add:d=>api('add',{d})})};
+const ref=id=>({update:d=>api('update',{id,d}),delete:()=>api('del',{id})});
+let carregando=false,okUma=false;
+async function carregar(){if(carregando)return;carregando=true;
+ try{const j=await api('list',{ano:ANO});const A=new Map(),C=new Map();j.docs.forEach(d=>{(d.st<4?A:C).set(d.id,d)});ATIVOS=A;CONC=C;okUma=true;$('sync').textContent='Atualizado '+agora().slice(11);renderAll()}
+ catch(e){$('sync').textContent=okUma?'Sem conexão · tentando de novo':'Não consegui buscar os pedidos'}finally{carregando=false}}
+
+async function start(){
+ if(started)return;started=true;
+ route();window.addEventListener('hashchange',route);
+ CAT.forEach(m=>{BY[m.m]=m;m._s=norm([m.m,m.n,m.col,m.g,...m.v.map(v=>[v.c,v.l,v.si,v.sv].join(' '))].join(' '))});
+ renderNovo();
+ $('sync').textContent='Buscando pedidos…';
+ await carregar();
+ setInterval(()=>{if(!document.hidden)carregar()},15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregar()});
+}
+function banner(t){const b=$('banner');b.textContent=t;b.classList.remove('hide')}
+function renderAll(){const v=cur();if(v==='painel')renderPainel();if(v==='producao')renderProd();if(v==='concluidos')renderConc()}
+const cur=()=>(location.hash||'#painel').slice(1);
+function route(){let v=cur();if(!['painel','novo','producao','concluidos'].includes(v))v='painel';
+ for(const s of ['painel','novo','producao','concluidos'])$('v-'+s).classList.toggle('hide',s!==v);
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+ if(v==='painel')renderPainel();if(v==='producao')renderProd();if(v==='concluidos')renderConc();window.scrollTo(0,0)}
+
+/* ---------- escrita ---------- */
+async function w(fn){$('sync').textContent='Salvando…';
+ try{await fn();carregar();return true}catch(e){toast(String(e.message)==='senha'?'Senha mudou, entre de novo':'Não salvou, verifique a internet e tente de novo');$('sync').textContent='Erro ao salvar';return false}}
+function mesDe(s){return s.slice(0,7)}
+function moverDados(o,para){const h=(o.hist||[]).concat([[para,agora()]]);const d={st:para,hist:h,desde:hoje()};
+ if(para===4){d.fim=hoje();d.ano_c=ANO;d.mes_c=mesDe(hoje())}else{d.fim=null;d.ano_c=null;d.mes_c=null}return d}
+async function mover(o,para,n){n=Math.max(1,Math.min(o.qtd,Number(n)||o.qtd));
+ if(n<o.qtd){const novo={...o,...moverDados(o,para),qtd:n};delete novo.id;
+  const ok=await w(()=>api('split',{id:o.id,n,d:moverDados(o,para)}));
+  if(ok)toast(`${n} peça(s) → ${ST[para]}`);return ok}
+ const md=moverDados(o,para),nv={...o,...md};ATIVOS.delete(o.id);CONC.delete(o.id);(para<4?ATIVOS:CONC).set(o.id,nv);renderAll();
+ const ok=await w(()=>ref(o.id).update(md));if(ok)toast(`${o.nome} → ${ST[para]}`);return ok}
+
+/* ---------- painel ---------- */
+function soma(arr,f){return arr.reduce((a,o)=>a+f(o),0)}
+const tot=o=>(Number(o.qtd)||0)*(Number(o.val)||0);
+function renderPainel(){
+ const at=[...ATIVOS.values()],cc=[...CONC.values()],mes=mesDe(hoje());
+ const cm=cc.filter(o=>o.mes_c===mes);
+ $('kpis').innerHTML=[
+  ['big','Peças em produção',int(soma(at,o=>o.qtd)),`${at.length} pedido(s) · ${brl(soma(at,tot))} a faturar`],
+  ['','Concluídas em '+MESESL[new Date().getMonth()].toLowerCase(),int(soma(cm,o=>o.qtd)),'peças finalizadas'],
+  ['','Faturamento do mês',brl(soma(cm,tot)),'das peças concluídas'],
+  ['','Concluídas em '+ANO,int(soma(cc,o=>o.qtd)),'peças no ano'],
+  ['','Faturamento do ano',brl(soma(cc,tot)),'das peças concluídas']
+ ].map(k=>`<div class="kpi ${k[0]}"><div class="k">${esc(k[1])}</div><div class="n">${esc(k[2])}</div><div class="s">${esc(k[3])}</div></div>`).join('');
+ const pe=[0,1,2,3].map(i=>soma(at.filter(o=>o.st===i),o=>o.qtd)),mx=Math.max(1,...pe);
+ $('stbars').innerHTML=[0,1,2,3].map(i=>`<div class="stb"><span>${ST[i]}</span><div class="t"><i style="width:${pe[i]/mx*100}%"></i></div><span class="v">${int(pe[i])} pç</span></div>`).join('')+`<div class="stb"><span>Concluído (mês)</span><div class="t"><i style="width:${Math.min(100,soma(cm,o=>o.qtd)/mx*100)}%;background:var(--ok)"></i></div><span class="v">${int(soma(cm,o=>o.qtd))} pç</span></div>`;
+ $('anoLbl').textContent=ANO;
+ const fm=MESES.map((_,i)=>soma(cc.filter(o=>o.mes_c===ANO+'-'+pad(i+1)),tot)),mm=Math.max(1,...fm);
+ $('mbars').innerHTML=fm.map((v,i)=>`<div class="stb"><span>${MESES[i]}</span><div class="t"><i style="width:${v/mm*100}%"></i></div><span class="v">${brl(v)}</span></div>`).join('');
+ const rv=VEND.map(([n,c])=>{const a=at.filter(o=>o.vend===n),m=cm.filter(o=>o.vend===n);return [n,soma(a,o=>o.qtd),soma(m,o=>o.qtd),soma(m,tot)]});
+ $('tvend').innerHTML=`<thead><tr><th>Vendedora</th><th class="r">Em produção</th><th class="r">Concluídas</th><th class="r">Faturamento</th></tr></thead><tbody>`+rv.map(r=>`<tr><td>${esc(r[0])}</td><td class="r">${int(r[1])}</td><td class="r">${int(r[2])}</td><td class="r">${brl(r[3])}</td></tr>`).join('')+'</tbody>';
+ $('tcanal').innerHTML=`<thead><tr><th>Canal</th><th class="r">Em produção</th><th class="r">Concluídas</th><th class="r">Faturamento</th></tr></thead><tbody>`+['atacado','varejo'].map(c=>{const a=at.filter(o=>o.canal===c),m=cm.filter(o=>o.canal===c);return `<tr><td>${c==='atacado'?'Atacado':'Varejo'}</td><td class="r">${int(soma(a,o=>o.qtd))}</td><td class="r">${int(soma(m,o=>o.qtd))}</td><td class="r">${brl(soma(m,tot))}</td></tr>`}).join('')+'</tbody>';
+}
+
+/* ---------- novo pedido ---------- */
+function renderNovo(){
+ renderRes();renderDet();
+}
+let qT;$('q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(renderRes,120)});
+function renderRes(){const q=norm($('q').value).split(/\s+/).filter(Boolean);
+ const r=(q.length?CAT.filter(m=>q.every(t=>m._s.includes(t))):CAT).slice(0,60);
+ $('res').innerHTML=r.length?r.map(m=>`<button type="button" class="ri ${sel.mod===m.m?'on':''}" data-mod="${esc(m.m)}">${img(m.f)}<div class="tx">${esc(m.n)}<s>${esc(m.m)} · ${esc(m.col)}</s></div></button>`).join(''):'<div class="empty">Nenhum modelo encontrado</div>'}
+$('res').addEventListener('click',e=>{const b=e.target.closest('[data-mod]');if(!b)return;const m=BY[b.dataset.mod];sel.mod=m.m;sel.cod=m.v[0].c;sel.val=null;sel.qtd=1;
+ $('res').querySelectorAll('.ri').forEach(x=>x.classList.toggle('on',x.dataset.mod===m.m));renderDet();if(innerWidth<=860)$('det').scrollIntoView({behavior:'smooth'})});
+function varSel(){const m=BY[sel.mod];return m?m.v.find(v=>v.c===sel.cod)||m.v[0]:null}
+const FATOR=2.4;
+function precoDe(v,canal){const a=v.pa??(v.pv!=null?Math.round(v.pv/FATOR*100)/100:null),r=v.pv??(v.pa!=null?Math.round(v.pa*FATOR*100)/100:null);return canal==='varejo'?r:a}
+const vendSel=()=>`<select class="f" id="dvend" aria-label="Vendedora"><option value="">Escolha a vendedora</option>${['atacado','varejo'].map(c=>`<optgroup label="${c==='atacado'?'Atacado':'Varejo'}">${VEND.filter(x=>x[1]===c).map(x=>`<option ${sel.vend===x[0]?'selected':''}>${esc(x[0])}</option>`).join('')}</optgroup>`).join('')}</select>`;
+function renderDet(){const m=BY[sel.mod],d=$('det');if(!m){d.innerHTML='<div class="empty">Escolha um modelo para ver código, SKU, valor e foto.</div>';return}
+ const v=varSel(),canal=sel.vend?canalDe(sel.vend):null;
+ const sku=canal?(canal==='varejo'?v.sv:v.si):null;
+ const pr=canal?precoDe(v,canal):null;
+ d.innerHTML=`${m.f?`<img class="thumb im" src="${esc(foto(m.f))}" alt="">`:'<div class="ph im">sem foto</div>'}
+ <div class="bd"><h3>${esc(m.n)}</h3>
+ <div><label class="l">Variação de cor de banho</label><div class="vgrp" style="margin:0">${m.v.map(x=>`<button type="button" class="chip ${x.c===v.c?'on':''}" data-cod="${esc(x.c)}">${esc(x.l)}</button>`).join('')}</div></div>
+ <div class="facts">
+  <div><span>Código referência</span>${esc(v.c)}</div>
+  <div><span>SKU${canal?' ('+canal+')':''}</span>${canal?esc(sku||'—'):`Atacado ${esc(v.si||'—')} · Varejo ${esc(v.sv||'—')}`}</div>
+  <div><span>Vendedora</span>${sel.vend?esc(sel.vend)+' · '+(canal==='varejo'?'Varejo':'Atacado'):'<b style="color:var(--bad)">Escolha abaixo</b>'}</div>
+  <div><span>Valor unitário${canal?' ('+canal+')':''}</span><span class="val">${pr!=null?brl(pr):(canal?'sem preço':'—')}</span></div>
+  <div><span>Coleção</span>${esc(m.col)}</div>
+  <div><span>Tipo</span>${esc(m.g)}</div>
+ </div>
+ <div class="row">
+  <div><label class="l" for="dqtd">Quantidade</label><div class="qty"><button type="button" data-q="-1" aria-label="Menos">−</button><input class="f" id="dqtd" type="number" min="1" inputmode="numeric" value="${sel.qtd}"><button type="button" data-q="1" aria-label="Mais">+</button></div></div>
+  <div><label class="l" for="ddata">Dia solicitado</label><input class="f" id="ddata" type="date" value="${esc(sel.data)}"></div>
+ </div>
+ <div class="row">
+  <div><label class="l" for="dcli">Cliente (opcional)</label><input class="f" id="dcli" value="${esc(sel.cli)}"></div>
+  <div><label class="l" for="dvend">Vendedora</label>${vendSel()}</div>
+ </div>
+ <button type="button" class="btn pri" id="dadd" style="height:52px;font-size:17px">Lançar pedido · vai para Injetando</button>
+ <div id="recent">${recentes.map(r=>`<div>✓ ${esc(r)}</div>`).join('')}</div>
+ </div>`;
+}
+$('det').addEventListener('click',async e=>{
+ const c=e.target.closest('[data-cod]');if(c){sel.cod=c.dataset.cod;sel.val=null;renderDet();return}
+ const q=e.target.closest('[data-q]');if(q){sel.qtd=Math.max(1,(Number($('dqtd').value)||1)+Number(q.dataset.q));$('dqtd').value=sel.qtd;return}
+ if(e.target.id==='dadd')lancar();
+});
+$('det').addEventListener('change',e=>{if(e.target.id==='dvend'){sel.vend=e.target.value;ls('ap_vend',sel.vend);renderDet()}});
+$('det').addEventListener('input',e=>{if(e.target.id==='dqtd')sel.qtd=Math.max(1,Number(e.target.value)||1);if(e.target.id==='ddata')sel.data=e.target.value;if(e.target.id==='dcli')sel.cli=e.target.value;if(e.target.id==='dval')sel.val=e.target.value===''?null:Number(e.target.value)});
+async function lancar(){const m=BY[sel.mod],v=varSel();if(!m)return;if(!sel.vend){toast('Escolha a vendedora');$('dvend').focus();return}
+ const canal=canalDe(sel.vend),val=precoDe(v,canal)||0;
+ const qtd=Math.max(1,Number($('dqtd').value)||1);
+ const o={m:m.m,nome:m.n,g:m.g,col:m.col,f:m.f||null,cod:v.c,banho:v.l,sku:(canal==='varejo'?v.sv:v.si)||'',canal,vend:sel.vend,qtd,val,data:$('ddata').value||hoje(),cli:$('dcli').value.trim(),obs:'',st:0,hist:[[0,agora()]],desde:hoje(),criado:agora(),fim:null,ano_c:null,mes_c:null};
+ const btn=$('dadd');btn.disabled=true;
+ const ok=await w(()=>db.collection('pedidos').add(o));btn.disabled=false;
+ if(ok){recentes.unshift(`${qtd}× ${m.n} ${v.l} · ${sel.vend}`);recentes=recentes.slice(0,6);sel.qtd=1;sel.val=null;toast('Pedido lançado em Injetando');renderDet()}}
+
+/* ---------- produção ---------- */
+$('pv').innerHTML='<option value="">Todas as vendedoras</option>'+VEND.map(v=>`<option>${esc(v[0])}</option>`).join('');
+$('cv').innerHTML=$('pv').innerHTML;
+$('pq').addEventListener('input',renderProd);$('pv').addEventListener('change',renderProd);
+function filtrados(){const q=norm($('pq').value).split(/\s+/).filter(Boolean),vv=$('pv').value;
+ return [...ATIVOS.values()].filter(o=>(!vv||o.vend===vv)&&(!q.length||q.every(t=>norm([o.nome,o.m,o.cod,o.sku,o.cli,o.banho,o.vend].join(' ')).includes(t))))}
+function renderProd(){const fs=filtrados();
+ $('sttabs').innerHTML=[0,1,2,3].map(i=>`<button type="button" class="${pst===i?'on':''}" data-st="${i}">${ST[i]} · ${int(soma(fs.filter(o=>o.st===i),o=>o.qtd))}</button>`).join('');
+ $('board').innerHTML=[0,1,2,3].map(i=>{const os=fs.filter(o=>o.st===i).sort((a,b)=>(a.data+a.criado).localeCompare(b.data+b.criado));
+  return `<div class="col ${pst===i?'on':''}"><h3>${ST[i]}<em>${int(soma(os,o=>o.qtd))} pç</em></h3>${os.length?os.map(card).join(''):'<div class="empty">Nenhuma peça aqui</div>'}</div>`}).join('');
+}
+function dias(s){if(!s)return'';const d=Math.round((new Date(hoje())-new Date(s))/864e5);return d<=0?'hoje':d===1?'há 1 dia':`há ${d} dias`}
+function card(o){return `<div class="oc" data-id="${esc(o.id)}">${img(o.f)}<div><div class="nm">${esc(o.nome)} · ${esc(o.banho)}</div>
+ <div class="mt"><span class="q">${int(o.qtd)} pç</span> · ${esc(o.cod)} · SKU ${esc(o.sku||'—')}<br>${esc(o.vend)} · pedido ${esc(br(o.data))}${o.cli?' · '+esc(o.cli):''}<br>Nesta etapa ${esc(dias(o.desde))}</div></div>
+ <div class="ac">${o.st>0?`<button type="button" class="bk" data-act="back" aria-label="Voltar para ${ST[o.st-1]}">◀</button>`:''}<button type="button" class="fw" data-act="fw">${o.st===3?'Concluir ✓':'Avançar → '+ST[o.st+1]}</button><button type="button" class="ed" data-act="ed" aria-label="Detalhes">⋯</button></div></div>`}
+$('sttabs').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;pst=Number(b.dataset.st);renderProd()});
+$('board').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const o=ATIVOS.get(b.closest('[data-id]').dataset.id);if(!o)return;
+ if(b.dataset.act==='fw'){b.disabled=true;await mover(o,o.st+1)}
+ if(b.dataset.act==='back'){b.disabled=true;await mover(o,o.st-1)}
+ if(b.dataset.act==='ed')abrirModal(o)});
+
+/* ---------- modal ---------- */
+function fecharModal(){$('modal').classList.add('hide')}
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')fecharModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharModal()});
+function abrirModal(o){const mb=$('mbox');
+ mb.innerHTML=`<h3>${esc(o.nome)}</h3>
+ <div class="facts"><div><span>Banho</span>${esc(o.banho)}</div><div><span>Código referência</span>${esc(o.cod)}</div><div><span>SKU</span>${esc(o.sku||'—')}</div><div><span>Vendedora</span>${esc(o.vend)} (${esc(o.canal)})</div><div><span>Dia solicitado</span>${esc(br(o.data))}</div><div><span>Etapa</span>${ST[o.st]}</div><div><span>Valor unitário</span>${brl(o.val)}</div><div><span>Total</span>${brl(tot(o))}</div></div>
+ ${o.st<4?`<div class="row"><div><label class="l" for="mq">Mover quantas peças?</label><input class="f" id="mq" type="number" min="1" max="${o.qtd}" value="${o.qtd}"></div><div><label class="l" for="mst">Para a etapa</label><select class="f" id="mst">${ST.map((s,i)=>i===o.st?'':`<option value="${i}" ${i===o.st+1?'selected':''}>${s}</option>`).join('')}</select></div></div>
+ <button type="button" class="btn pri" id="mgo">Mover</button>`:`<button type="button" class="btn" id="mre">Reabrir em Logística</button>`}
+ <div class="row"><div><label class="l" for="mqt">Quantidade total</label><input class="f" id="mqt" type="number" min="1" value="${o.qtd}"></div></div>
+ <div><label class="l" for="mcli">Cliente</label><input class="f" id="mcli" value="${esc(o.cli)}"></div>
+ <div><label class="l" for="mobs">Observação</label><textarea class="f" id="mobs">${esc(o.obs)}</textarea></div>
+ <div class="row"><button type="button" class="btn" id="msave">Salvar alterações</button><button type="button" class="btn" id="mclose">Fechar</button></div>
+ <div class="hist"><b>Histórico</b>${(o.hist||[]).map(h=>`<div>${esc(ST[h[0]])} · ${esc(br(String(h[1]).slice(0,10)))} ${esc(String(h[1]).slice(11))}</div>`).join('')}</div>
+ <button type="button" class="btn dan" id="mdel">Excluir pedido</button><div id="mconf"></div>`;
+ $('modal').classList.remove('hide');
+ mb.onclick=async e=>{const id=e.target.id;
+  if(id==='mclose')fecharModal();
+  if(id==='mgo'){e.target.disabled=true;if(await mover(o,Number($('mst').value),$('mq').value))fecharModal();e.target.disabled=false}
+  if(id==='mre'){if(await w(()=>ref(o.id).update(moverDados(o,3)))){toast('Reaberto em Logística');fecharModal()}}
+  if(id==='msave'){const d={qtd:Math.max(1,Number($('mqt').value)||o.qtd),cli:$('mcli').value.trim(),obs:$('mobs').value};if(await w(()=>ref(o.id).update(d))){toast('Salvo');fecharModal()}}
+  if(id==='mdel'){$('mconf').innerHTML=`<p>Excluir ${int(o.qtd)} pç de ${esc(o.nome)}? Isso não pode ser desfeito.</p><div class="row"><button type="button" class="btn dan" id="mdel2">Sim, excluir</button><button type="button" class="btn" id="mclose">Cancelar</button></div>`}
+  if(id==='mdel2'){if(await w(()=>ref(o.id).delete())){toast('Pedido excluído');fecharModal()}}
+ };
+}
+
+/* ---------- concluídos ---------- */
+let anoSel=ANO,outroAno=new Map();
+$('cy').innerHTML=[ANO,ANO-1,ANO-2].map(y=>`<option>${y}</option>`).join('');
+$('cm').innerHTML='<option value="">Ano todo</option>'+MESESL.map((m,i)=>`<option value="${pad(i+1)}" ${i===new Date().getMonth()?'selected':''}>${m}</option>`).join('');
+$('cy').addEventListener('change',async()=>{anoSel=Number($('cy').value);if(anoSel!==ANO){try{const j=await api('list',{ano:anoSel});outroAno=new Map(j.docs.filter(d=>d.ano_c===anoSel).map(d=>[d.id,d]))}catch(e){outroAno=new Map()}}renderConc()});
+$('cm').addEventListener('change',renderConc);$('cv').addEventListener('change',renderConc);
+function renderConc(){const src=anoSel===ANO?CONC:outroAno,m=$('cm').value,vv=$('cv').value;
+ const os=[...src.values()].filter(o=>(!m||o.mes_c===anoSel+'-'+m)&&(!vv||o.vend===vv)).sort((a,b)=>String(b.fim).localeCompare(String(a.fim)));
+ const per=m?MESESL[Number(m)-1]+' de '+anoSel:'Ano de '+anoSel;
+ $('ctot').innerHTML=`<div class="kpi big"><div class="k">${esc(per)}</div><div class="n">${int(soma(os,o=>o.qtd))} pç</div><div class="s">${os.length} pedido(s) concluído(s)</div></div><div class="kpi"><div class="k">Faturamento</div><div class="n">${brl(soma(os,tot))}</div><div class="s">Atacado ${brl(soma(os.filter(o=>o.canal==='atacado'),tot))} · Varejo ${brl(soma(os.filter(o=>o.canal==='varejo'),tot))}</div></div>`;
+ $('ctab').innerHTML=os.length?`<thead><tr><th>Concluído</th><th>Modelo</th><th>Banho</th><th>Código</th><th>Vendedora</th><th class="r">Peças</th><th class="r">Total</th></tr></thead><tbody>`+os.map(o=>`<tr data-id="${esc(o.id)}" style="cursor:pointer"><td>${esc(br(o.fim))}</td><td>${esc(o.nome)}</td><td>${esc(o.banho)}</td><td>${esc(o.cod)}</td><td>${esc(o.vend)}</td><td class="r">${int(o.qtd)}</td><td class="r">${brl(tot(o))}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="empty">Nenhuma peça concluída neste período</td></tr></tbody>';
+}
+{const sp=ls('ap_prod_p');if(sp)entrar(sp,true)}
+$('ctab').addEventListener('click',e=>{const r=e.target.closest('[data-id]');if(!r)return;const o=(anoSel===ANO?CONC:outroAno).get(r.dataset.id);if(o)abrirModal(o)});
+}
+</script>
+</body>
+</html>
